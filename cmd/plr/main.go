@@ -186,6 +186,7 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger, onReady ready
 		Handler: api.New(api.Deps{
 			Engine: eng, Store: st, Secrets: vc, Log: log, APIToken: cfg.APIToken, RunTokenKey: cfg.RunTokenKey,
 			TrustedProxies: cfg.TrustedProxies, Version: version, Static: web.Handler(),
+			VaultCallbackClients: cfg.VaultCallbackClients,
 		}),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 70 * time.Second, IdleTimeout: 120 * time.Second,
 	}
