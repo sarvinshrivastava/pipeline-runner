@@ -29,6 +29,13 @@ type Config struct {
 	SecretManagerURL   string
 	SecretManagerToken string
 
+	// VaultCallbackClients are the client names permitted to register the vault
+	// (secret-manager) as a callback host. The reservation exists because a job
+	// calling the runner or the vault could replay its bearer or read its
+	// answers; a client explicitly listed here is allowed to call the VAULT
+	// only (never the runner itself). Empty keeps the default: no client may.
+	VaultCallbackClients []string
+
 	GitHubToken    string
 	GitTokenHosts  []string
 	GitAuthorName  string
@@ -77,6 +84,9 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 
 		SecretManagerURL:   strings.TrimRight(r.str("SECRET_MANAGER_URL", "http://secret-manager:8000"), "/"),
 		SecretManagerToken: r.str("SECRET_MANAGER_TOKEN", ""),
+		// Client names allowed to register host "secret-manager" as a callback
+		// target (the vault's own maintenance API; empty default = reserved).
+		VaultCallbackClients: r.list("VAULT_CALLBACK_CLIENTS", ""),
 
 		GitHubToken:    r.str("GITHUB_TOKEN", ""),
 		GitTokenHosts:  r.list("GIT_TOKEN_HOSTS", "github.com"),

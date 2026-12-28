@@ -617,7 +617,12 @@ var (
 // calling either could replay its bearer against them or read their answers.
 var reservedCallbackHosts = map[string]bool{"pipeline-runner": true, "secret-manager": true, "localhost": true}
 
-func applyClient(c *model.Client, in clientIn) error {
+// applyClient applies a client create/patch body. vaultCallbacks holds the
+// client names permitted to register the VAULT ("secret-manager") as a callback
+// host — the env-gated per-client allowance (VAULT_CALLBACK_CLIENTS); the
+// runner itself and localhost stay refused for everyone. The gate is checked
+// against c.Name, which is the registered client's name in both call paths.
+func applyClient(c *model.Client, in clientIn, vaultCallbacks map[string]bool) error {
 	bad := func(field, msg string) error { return &model.FieldError{Field: field, Code: "invalid", Message: msg} }
 	if in.Scopes != nil {
 		for _, sc := range *in.Scopes {
@@ -634,7 +639,7 @@ func applyClient(c *model.Client, in clientIn) error {
 			if !hostRE.MatchString(h) {
 				return bad("callback_hosts", "invalid hostname "+h)
 			}
-			if reservedCallbackHosts[h] {
+			if reservedCallbackHosts[h] && !(h == "secret-manager" && vaultCallbacks[c.Name]) {
 				return bad("callback_hosts", h+" is the runner or the vault; jobs may not call it")
 			}
 			hosts = append(hosts, h)
@@ -700,7 +705,7 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 	}
 	now := s.d.Now()
 	c := model.Client{ID: newID(), Name: *in.Name, CreatedAt: now, UpdatedAt: now}
-	if err := applyClient(&c, in); err != nil {
+	if err := applyClient(&c, in, s.vaultCallbacks); err != nil {
 		fail(w, s.d.Log, err)
 		return
 	}
@@ -739,7 +744,7 @@ func (s *Server) patchClient(w http.ResponseWriter, r *http.Request) {
 		fail(w, s.d.Log, err)
 		return
 	}
-	if err := applyClient(&c, in); err != nil {
+	if err := applyClient(&c, in, s.vaultCallbacks); err != nil {
 		fail(w, s.d.Log, err)
 		return
 	}

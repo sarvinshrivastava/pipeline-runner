@@ -39,7 +39,10 @@ type Deps struct {
 	Version        string
 	Static         http.Handler // dashboard; nil disables it
 	DockerStatus   func(ctx context.Context) string
-	Now            func() time.Time
+	// VaultCallbackClients are the client names allowed to register the vault
+	// (secret-manager) as a callback host; empty = the reservation stands.
+	VaultCallbackClients []string
+	Now                  func() time.Time
 	// StreamTiming and the stream limits tune live log streams; zero values
 	// take the defaults.
 	StreamTiming       *StreamTiming
@@ -57,6 +60,9 @@ type Server struct {
 	timing  StreamTiming
 	// authFn re-checks a live stream's token; tests replace it.
 	authFn func(*http.Request) (model.Principal, error)
+	// vaultCallbacks holds the client names permitted to register the vault
+	// ("secret-manager") as a callback host; nil/empty = the reservation stands.
+	vaultCallbacks map[string]bool
 }
 
 // New builds the handler.
@@ -64,7 +70,7 @@ func New(d Deps) *Server {
 	if d.Now == nil {
 		d.Now = time.Now
 	}
-	s := &Server{d: d, mux: http.NewServeMux(), limiter: newLimiter(10, 5*time.Minute, 10000, d.Now), timing: defaultStreamTiming()}
+	s := &Server{d: d, mux: http.NewServeMux(), limiter: newLimiter(10, 5*time.Minute, 10000, d.Now), timing: defaultStreamTiming(), vaultCallbacks: nameSet(d.VaultCallbackClients)}
 	if d.StreamTiming != nil {
 		s.timing = d.StreamTiming.withDefaults()
 	}
@@ -256,4 +262,16 @@ func isTrusted(a netip.Addr, trusted []netip.Prefix) bool {
 		}
 	}
 	return false
+}
+
+// nameSet lowercases a name list into a lookup set.
+func nameSet(names []string) map[string]bool {
+	if len(names) == 0 {
+		return nil
+	}
+	out := make(map[string]bool, len(names))
+	for _, n := range names {
+		out[strings.ToLower(strings.TrimSpace(n))] = true
+	}
+	return out
 }

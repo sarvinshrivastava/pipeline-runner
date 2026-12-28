@@ -111,8 +111,29 @@ func TestClientCapZeroDisables(t *testing.T) {
 	}
 }
 
-func TestPushURLHostsParse(t *testing.T) {
+func TestVaultCallbackClientsParse(t *testing.T) {
 	env := validEnv()
+	env["VAULT_CALLBACK_CLIENTS"] = "Secret-Manager, secret-manager ,"
+	c, err := load(env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.VaultCallbackClients) != 2 || c.VaultCallbackClients[0] != "secret-manager" {
+		t.Fatalf("VaultCallbackClients = %v", c.VaultCallbackClients)
+	}
+	// Default (unset): empty — the reservation stands for every client.
+	env2 := validEnv()
+	delete(env2, "VAULT_CALLBACK_CLIENTS")
+	c2, err := load(env2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c2.VaultCallbackClients) != 0 {
+		t.Fatalf("default VaultCallbackClients = %v, want empty", c2.VaultCallbackClients)
+	}
+}
+
+func TestPushURLHostsParse(t *testing.T) {	env := validEnv()
 	env["PUSH_URL_HOSTS"] = "Status.VPS.example.com, uptime-kuma"
 	c, err := load(env)
 	if err != nil {
